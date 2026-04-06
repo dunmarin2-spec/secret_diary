@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>스마트 보안 계산기</title>
+    <style>
+        :root {
+            --bg-color: #f4f4f9;
+            --calc-bg: #1e1e1e;
+            --btn-gray: #3a3a3a;
+            --btn-orange: #f39c12;
+            --kakao-yellow: #FEE500;
+        }
+        body {
+            font-family: 'Pretendard', sans-serif;
+            background-color: var(--bg-color);
+            margin: 0; padding: 20px;
+            display: flex; flex-direction: column; align-items: center;
+        }
+        .info-msg { font-size: 0.8rem; color: #888; margin-bottom: 10px; text-align: center; }
+
+        .calc-container {
+            background: var(--calc-bg);
+            padding: 25px; border-radius: 25px;
+            width: 100%; max-width: 320px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.4);
+        }
+        #display {
+            width: 100%; height: 70px; background: transparent;
+            color: white; text-align: right; border: none;
+            font-size: 2.5rem; margin-bottom: 20px; outline: none;
+        }
+        .btn-grid {
+            display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px;
+        }
+        .btn {
+            height: 60px; border-radius: 50%; border: none;
+            font-size: 1.3rem; font-weight: bold; cursor: pointer;
+            color: white; background: var(--btn-gray); transition: 0.2s;
+        }
+        .btn.orange { background: var(--btn-orange); }
+        .btn:active { transform: scale(0.9); opacity: 0.8; }
+
+        /* 비밀 영역 */
+        #secret-area {
+            display: none; width: 100%; max-width: 400px;
+            margin-top: 20px; animation: slideUp 0.4s ease-out;
+        }
+        @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+        .card {
+            background: white; padding: 20px; border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1); margin-bottom: 15px;
+        }
+        textarea {
+            width: 100%; height: 180px; border: 1px solid #eee;
+            border-radius: 10px; padding: 12px; box-sizing: border-box;
+            font-size: 1rem; resize: none; margin-bottom: 10px; background: #fafafa;
+        }
+        .save-btn {
+            width: 100%; padding: 14px; background: #2ecc71;
+            color: white; border: none; border-radius: 10px; font-weight: bold; cursor: pointer;
+        }
+        
+        .support-btn {
+            background: var(--kakao-yellow); color: #3c1e1e;
+            text-decoration: none; display: flex; align-items: center; justify-content: center;
+            padding: 14px; border-radius: 12px; font-weight: bold; margin-bottom: 15px;
+        }
+
+        /* 쿠팡 배너 컨테이너 */
+        #coupang-banner-box {
+            width: 100%; min-height: 120px; background: #fff;
+            border-radius: 15px; border: 1px solid #eee;
+            display: flex; justify-content: center; align-items: center;
+            overflow: hidden; margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="calculator-wrap" style="width: 100%; display: flex; flex-direction: column; align-items: center;">
+        <p class="info-msg" id="status-msg">일반 계산기 모드</p>
+        <div id="calculator" class="calc-container">
+            <input type="text" id="display" readonly value="0">
+            <div class="btn-grid">
+                <button class="btn" onclick="clearCalc()">AC</button>
+                <button class="btn" onclick="btnPush('/')">÷</button>
+                <button class="btn" onclick="btnPush('*')">×</button>
+                <button class="btn orange" onclick="btnPush('-')">-</button>
+                
+                <button class="btn" onclick="btnPush('7')">7</button>
+                <button class="btn" onclick="btnPush('8')">8</button>
+                <button class="btn" onclick="btnPush('9')">9</button>
+                <button class="btn orange" onclick="btnPush('+')">+</button>
+                
+                <button class="btn" onclick="btnPush('4')">4</button>
+                <button class="btn" onclick="btnPush('5')">5</button>
+                <button class="btn" onclick="btnPush('6')">6</button>
+                <button class="btn orange" onclick="calculate()">=</button>
+                
+                <button class="btn" onclick="btnPush('1')">1</button>
+                <button class="btn" onclick="btnPush('2')">2</button>
+                <button class="btn" onclick="btnPush('3')">3</button>
+                <button class="btn" onclick="btnPush('0')">0</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="secret-area">
+        <a href="https://qr.kakaopay.com/FRK8J0SAD" target="_blank" class="support-btn">
+            ☕ 비밀 보안 유지비 후원하기 (카카오페이)
+        </a>
+
+        <div class="card">
+            <h3 style="margin-top:0;">🔒 나만의 비밀 수첩</h3>
+            <textarea id="secret-note" placeholder="여기에 비상금 위치나 비밀번호를 적어두세요..."></textarea>
+            <button class="save-btn" onclick="saveNote()">데이터 안전하게 저장</button>
+        </div>
+
+        <div id="coupang-banner-box">
+            <p style="font-size: 0.8rem; color: #999;">쿠팡 검색창 로딩 중...</p>
+        </div>
+        
+        <button onclick="location.reload()" style="width:100%; margin-top:25px; background:none; border:none; color:#bbb; text-decoration:underline;">계산기로 돌아가기</button>
+    </div>
+
+    <script src="https://ads-partners.coupang.com/g.js"></script>
+
+    <script>
+        let displayValue = "";
+        let userPass = localStorage.getItem('calc_pass');
+
+        window.onload = function() {
+            if (!userPass) {
+                document.getElementById('status-msg').innerText = "⚠️ 초기 설정: 암호 입력 후 [=]를 누르세요";
+            }
+        };
+
+        function btnPush(val) {
+            displayValue += val;
+            document.getElementById('display').value = displayValue;
+        }
+
+        function clearCalc() {
+            displayValue = "";
+            document.getElementById('display').value = "0";
+        }
+
+        function calculate() {
+            if (!userPass) {
+                if (displayValue.length < 1) return alert("암호를 입력하세요!");
+                localStorage.setItem('calc_pass', displayValue);
+                userPass = displayValue;
+                alert(`암호가 [${displayValue}]로 설정되었습니다!`);
+                clearCalc();
+                return;
+            }
+
+            if (displayValue === userPass) {
+                document.getElementById('calculator-wrap').style.display = 'none';
+                document.getElementById('secret-area').style.display = 'block';
+                loadNote();
+                loadCoupangBanner(); // 비밀 영역 열릴 때 배너 로드
+                return;
+            }
+
+            try {
+                const result = eval(displayValue);
+                document.getElementById('display').value = result;
+                displayValue = result.toString();
+            } catch (e) {
+                document.getElementById('display').value = "Error";
+                displayValue = "";
+            }
+        }
+
+        function saveNote() {
+            localStorage.setItem('calc_secret_data', document.getElementById('secret-note').value);
+            alert("보안 저장 완료!");
+        }
+
+        function loadNote() {
+            document.getElementById('secret-note').value = localStorage.getItem('calc_secret_data') || "";
+        }
+
+        // 쿠팡 배너 로드 함수
+        function loadCoupangBanner() {
+            if (typeof Couples !== 'undefined') {
+                document.getElementById('coupang-banner-box').innerHTML = ""; // 로딩 문구 제거
+                new Couples.SearchBanner({
+                    "trackingCode": "AF4757238",
+                    "subId": null,
+                    "width": 320,
+                    "height": 110,
+                    "container": "coupang-banner-box"
+                });
+            } else {
+                // 스크립트가 아직 안 불려왔으면 0.5초 뒤 재시도
+                setTimeout(loadCoupangBanner, 500);
+            }
+        }
+    </script>
+</body>
+</html>
